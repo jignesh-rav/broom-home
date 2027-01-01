@@ -148,6 +148,8 @@ A small card appears in the bottom-right corner over whatever is on: YouTube, Ne
 
 ## If something goes wrong
 
+- **Slow for the first minutes after a restart:** every app on the TV starts up at once, and a 1 GB TV is short of memory. Broom holds its background checks, pop-ups and speed test back for the first 4 minutes, and never pulls you out of an app you've opened.
+- **The remote does nothing right after a restart:** a Bluetooth remote has to reconnect first. Press a button and give it a moment; if it's always slow, change the batteries. `adb shell cat /sdcard/Android/data/com.broom.launcher/files/remote-boot.txt` shows when it connected after each restart.
 - **Home doesn't load:** Broom shows a plain "safe mode" app list instead of a black screen.
 - **The Home button opens the old home screen again** (usually after a system update): run the installer again from your computer.
 - **Weather says "Finding your location…"** for more than a minute: check Settings → Device Preferences → Location is on, or use Weather → **Change area** and pick your area from the list.

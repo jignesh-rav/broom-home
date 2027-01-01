@@ -125,6 +125,7 @@ Sh "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS" | Out-Null      # sc
 Sh "pm grant $pkg android.permission.ACCESS_FINE_LOCATION" | Out-Null       # weather for your area (rounded to ~1 km)
 Sh "pm grant $pkg android.permission.ACCESS_COARSE_LOCATION" | Out-Null
 Sh "pm grant $pkg android.permission.READ_EXTERNAL_STORAGE" | Out-Null      # photos from a USB stick
+Sh "pm grant $pkg android.permission.SET_PROCESS_LIMIT" | Out-Null          # optional limit on background apps (Console: Settings -> Memory)
 Sh "appops set $pkg WRITE_SETTINGS allow" | Out-Null                        # screensaver timer
 Sh "appops set $pkg GET_USAGE_STATS allow" | Out-Null                       # "Recently used" row
 

@@ -161,7 +161,7 @@ ol.favs li button:hover { color: var(--ink); }
 <script>
 "use strict";
 const KEY = new URLSearchParams(location.search).get("k") || "";
-const S = { tvs: [], schema: [], status: {}, latest: null, local: false, settings: {}, pending: {}, favs: {}, wl: {} };
+const S = { tvs: [], schema: [], perTv: [], status: {}, latest: null, local: false, settings: {}, pending: {}, favs: {}, wl: {} };
 const $ = (id) => document.getElementById(id);
 
 function el(tag, attrs, ...kids) {
@@ -218,7 +218,7 @@ function showTab(name) {
 async function boot() {
   try {
     const j = await api("/api/tvs");
-    S.tvs = j.tvs; S.schema = j.schema; S.local = j.local_apk;
+    S.tvs = j.tvs; S.schema = j.schema; S.perTv = j.per_tv || []; S.local = j.local_apk;
     $("adbHint").hidden = j.adb; $("adbHint").textContent = j.adb_hint || "";
     $("suggest").replaceChildren(...(j.suggest.length ? [el("span", { class: "muted" }, "Connected over ADB:"),
       ...j.suggest.map((s) => el("button", { class: "chip", onclick: () => { $("addHost").value = s.host; $("addName").value = s.name; $("addName").focus(); } }, s.name + " · " + s.host))] : []));
@@ -419,7 +419,7 @@ function renderSettings() {
       }
       const vals = tvs.map((t) => JSON.stringify(val(t.id, key)));
       if (new Set(vals).size > 1) tr.className = "diff";
-      tr.append(el("td", {}, tvs.length > 1 && new Set(vals).size > 1 ? btn("Copy", () => copyKey(key)) : ""));
+      tr.append(el("td", {}, tvs.length > 1 && new Set(vals).size > 1 && !S.perTv.includes(key) ? btn("Copy", () => copyKey(key)) : ""));
       body.append(tr);
     }
   }
@@ -437,7 +437,7 @@ function copyKey(key) {
   renderSettings(); updateBar();
 }
 $("copyAll").addEventListener("click", () => {
-  for (const [, rows] of S.schema) for (const [key] of rows) copyKey(key);
+  for (const [, rows] of S.schema) for (const [key] of rows) if (!S.perTv.includes(key)) copyKey(key);
 });
 
 // ------------------------------------------------------------------ favourites

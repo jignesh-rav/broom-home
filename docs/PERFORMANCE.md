@@ -51,6 +51,8 @@ On top of Broom's own drawing, the installer tunes three TV settings. It saves t
 | **Window and screen-change animations off** | Apps and screens open straight away instead of sliding or fading in. Broom's own focus animations stay, at half length, so moving around still feels fluid. | Removes the ~150 ms transition the TCL played on every screen change (the Mi TV already had them off). |
 | **Held keys repeat after 300 ms** (was 400 ms) | Holding an arrow key starts scrolling 100 ms sooner. Long presses (for example the app menu on a tile) also register at 300 ms. | 25% shorter wait before a held key repeats. Apps pick it up at once; the TV's own key-repeat may only follow after its next full restart. |
 
+**For 1 GB TVs: fewer apps in the background.** When a 1 GB TV runs out of memory, Android starts moving memory to storage and every app crawls (and can even stop Bluetooth remotes responding). Broom Console's *Settings → Memory* can cap the apps Android keeps in the background, for example *At most 2*; Broom re-applies it after every restart. It isn't on by default, because apps you return to reopen from the start. The limit starts 4 minutes after a restart: during start-up a low limit makes Android kill and restart the same apps over and over.
+
 Compiling ahead of time is redone automatically by the installer and the Console after every Broom update, because Android resets it when an app is updated.
 
 ## How to measure any Android TV app

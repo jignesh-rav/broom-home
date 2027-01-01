@@ -109,7 +109,11 @@ SCHEMA = [
         ["power_on_home", "b", True, "Power-on opens Broom (else the last input)"],
         ["power_on_device", "b", True, "Power-on switches to an HDMI device that's on"],
         ["sounds", "b", True, "Broom sounds"]]],
+    ["Memory (this TV only, never copied)", [
+        ["bg_limit", "i", -1, "Apps kept in the background (fewer = more free memory; apps you leave reopen from the start)",
+         [[-1, "Android decides"], [1, "At most 1"], [2, "At most 2 (1 GB TVs)"], [3, "At most 3"], [4, "At most 4"]]]]],
 ]
+PER_TV = {"bg_limit"}   # depends on the TV's memory: the Settings tab never copies it
 KEYS = {k[0]: k for _, rows in SCHEMA for k in rows}
 PKG_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$")
 SYM_RE = re.compile(r"^[A-Za-z0-9.^=&\-]{1,20}$")
@@ -652,7 +656,7 @@ class Handler(BaseHTTPRequestHandler):
                 tvs = load_tvs()
                 return self.send(200, {"tvs": [{k: t[k] for k in ("id", "name", "host")} for t in tvs], "adb": bool(ADB),
                                        "adb_hint": None if ADB else HINTS["noadb"], "suggest": adb_suggestions(tvs) if ADB else [],
-                                       "local_apk": os.path.isfile(LOCAL_APK), "schema": SCHEMA})
+                                       "local_apk": os.path.isfile(LOCAL_APK), "schema": SCHEMA, "per_tv": sorted(PER_TV)})
             if u.path == "/api/latest":
                 return self.send(200, latest_release(force=(q.get("force") or [""])[0] == "1"))
             tid = (q.get("tv") or [""])[0]

@@ -105,6 +105,7 @@ sh_ "pm grant $PKG android.permission.WRITE_SECURE_SETTINGS"
 sh_ "pm grant $PKG android.permission.ACCESS_FINE_LOCATION"
 sh_ "pm grant $PKG android.permission.ACCESS_COARSE_LOCATION"
 sh_ "pm grant $PKG android.permission.READ_EXTERNAL_STORAGE"
+sh_ "pm grant $PKG android.permission.SET_PROCESS_LIMIT"   # optional limit on background apps (Console: Settings -> Memory)
 sh_ "appops set $PKG WRITE_SETTINGS allow"
 sh_ "appops set $PKG GET_USAGE_STATS allow"
 

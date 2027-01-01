@@ -82,7 +82,7 @@ final class Pulse {
         if (running) return;
         running = true;
         migrateTo10(svc);
-        long now = System.currentTimeMillis();
+        long now = android.os.SystemClock.elapsedRealtime();   // not the wall clock: it jumps years ahead after a restart, once the TV is online
         for (int i = 0; i < last.length; i++) last[i] = now;   // first updates come one interval after start
         watchingSince = now;
         instance = this;
@@ -96,8 +96,9 @@ final class Pulse {
             if (!running) return;
             h.postDelayed(this, 60000);
             android.os.PowerManager pm = (android.os.PowerManager) svc.getSystemService(Context.POWER_SERVICE);
-            long now = System.currentTimeMillis();
+            long now = android.os.SystemClock.elapsedRealtime();
             if (pm != null && !pm.isInteractive()) { watchingSince = now; return; }
+            if (!BroomApp.clockOk() || BroomApp.settleLeft() > 0) return;
             if (quiet(svc)) return;
             if (svc.getPackageName().equals(foreground)) return;      // Broom home already shows it all
             if (popup.showing()) return;                               // let the card on screen run its full 90 s
@@ -113,7 +114,7 @@ final class Pulse {
 
     /** Background thread: works out at most one card per minute (the first that is due and has something to say). */
     private void check(boolean test) {
-        long now = System.currentTimeMillis();
+        long now = android.os.SystemClock.elapsedRealtime();
         for (int i = 0; i < KINDS.length; i++) {
             int m = minutes(svc, KINDS[i]);
             if (m == 0 && !test) continue;
@@ -248,7 +249,7 @@ final class Pulse {
 
     private String[] wellness(boolean test) {
         int m = minutes(svc, WELLNESS);
-        long now = System.currentTimeMillis();
+        long now = android.os.SystemClock.elapsedRealtime();
         if (test) return new String[]{"🧘  BREAK REMINDER (test)", "After a long stretch of watching: stand up, stretch, drink some water.", "FF64D2FF"};
         if (m == 0 || now - watchingSince < m * 60000L) return null;
         long hrs = (now - watchingSince) / 3600000L, mins = (now - watchingSince) / 60000L % 60;

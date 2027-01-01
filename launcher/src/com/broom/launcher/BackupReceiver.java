@@ -77,6 +77,7 @@ public class BackupReceiver extends BroadcastReceiver {
                 boolean lists = false;
                 for (Iterator<String> it = o.keys(); it.hasNext(); ) { String k = it.next(); if (k.startsWith("wl_") || k.startsWith("scan_")) lists = true; }
                 if (lists) Briefing.listsChanged(c);   // new stocks show at the next refresh
+                if (o.has("bg_limit")) BroomApp.applyBgLimit(c);   // apps kept in the background
                 setResultData("restored " + o.length() + " settings");
             } else setResultData("unknown action");   // never fall through to RESTORE
         } catch (Exception e) { setResultData("error: " + e); }

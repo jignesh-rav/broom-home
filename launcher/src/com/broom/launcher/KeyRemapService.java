@@ -71,9 +71,30 @@ public class KeyRemapService extends AccessibilityService {
             else if (popup != null) popup.demo();
         }
     };
+    // ------------------------------------------------------------------ what the user already did since power-on
+    /** True while the service runs: it then handles power-on itself and BootReceiver stays out of the way. */
+    static volatile boolean connected;
+    private static volatile long openedAt;         // elapsedRealtime of the last app opened from Broom
+    private long powerOnAt, lastKeyAt;             // elapsedRealtime
+    private String lastApp;                        // last app in front, PatchWall not counted
+
+    private static int bootCount(Context c) { return android.provider.Settings.Global.getInt(c.getContentResolver(), "boot_count", 0); }
+
+    /** Broom's home was on screen since this restart (kept in prefs: Android may have restarted Broom's process since). */
+    static boolean seenThisBoot(Context c) { int n = bootCount(c); return n > 0 && Theme.prefs(c).getInt("seen_boot", -1) == n; }
+    static void markSeen(Context c) { if (!seenThisBoot(c)) Theme.prefs(c).edit().putInt("seen_boot", bootCount(c)).apply(); }
+
+    private static boolean openedThisBoot(Context c) { int n = bootCount(c); return n > 0 && Theme.prefs(c).getInt("opened_boot", -1) == n; }
+    /** The user opened something from Broom: from now on power-on must not pull them back. */
+    static void markOpened(Context c) {
+        openedAt = android.os.SystemClock.elapsedRealtime();
+        if (!openedThisBoot(c)) Theme.prefs(c).edit().putInt("opened_boot", bootCount(c)).apply();
+    }
+    private boolean userBusy() { return openedAt > powerOnAt; }
+
     private final Runnable forceHome = new Runnable() {
         @Override public void run() {
-            if (!powerOnHome(KeyRemapService.this) || onHdmi) return;
+            if (!powerOnHome(KeyRemapService.this) || onHdmi || userBusy()) return;
             if (openWokenDevice()) return;
             android.util.Log.i("Broom", "power-on: opening Broom Home (last=" + lastPkg + ")");
             if (morningBriefing()) return;
@@ -83,7 +104,7 @@ public class KeyRemapService extends AccessibilityService {
     /** Live TV sometimes starts a few seconds late; bounce it once more if it took over. */
     private final Runnable recheck = new Runnable() {
         @Override public void run() {
-            if (!powerOnHome(KeyRemapService.this) || onHdmi) return;
+            if (!powerOnHome(KeyRemapService.this) || onHdmi || userBusy()) return;
             if (openWokenDevice()) return;
             if ("com.android.tv".equals(lastPkg)) {
                 android.util.Log.i("Broom", "power-on: Live TV took over, reopening Broom");
@@ -95,6 +116,7 @@ public class KeyRemapService extends AccessibilityService {
     private boolean onHdmi;
     private void powerOn() {
         onHdmi = false;
+        powerOnAt = android.os.SystemClock.elapsedRealtime();
         h.removeCallbacks(forceHome); h.removeCallbacks(recheck);
         h.postDelayed(forceHome, 2500);
         h.postDelayed(recheck, 7000);
@@ -163,19 +185,24 @@ public class KeyRemapService extends AccessibilityService {
         net = new NetMonitor(this);
         net.start();
         StillWatching.start(this);   // "Still watching?" standby
-        // a timer left over from before this start (crash, update, standby) is discarded
+        // a timer left over from before this start (crash, update, standby, restart) is discarded
         long at = Theme.prefs(this).getLong("sleep_at", 0);
-        if (at > 0 && at < System.currentTimeMillis() + 60000L) Theme.prefs(this).edit().remove("sleep_at").commit();
+        if (at > 0 && (!BroomApp.clockOk() || at < System.currentTimeMillis() + 60000L)) Theme.prefs(this).edit().remove("sleep_at").commit();
         h.postDelayed(sleepCheck, 15000);
         IntentFilter df = new IntentFilter("com.broom.launcher.SCORE_DEMO");
         df.addAction("com.broom.launcher.MARKET_DEMO");
         df.addAction("com.broom.launcher.SLEEP_TEST");
         df.addAction("com.broom.launcher.PULSE_TEST");
         registerReceiver(demo, df, android.Manifest.permission.DUMP, null);
-        if (android.os.SystemClock.elapsedRealtime() < 5 * 60 * 1000) powerOn(); // fresh boot
+        connected = true;
+        watchRemote();
+        // fresh boot; not when Android only restarted this service while the user is already in an app
+        if (android.os.SystemClock.elapsedRealtime() < 5 * 60 * 1000 && !openedThisBoot(this)) powerOn();
     }
 
     @Override public void onDestroy() {
+        connected = false;
+        if (remoteListener != null) try { ((android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE)).unregisterInputDeviceListener(remoteListener); } catch (Exception ignored) { }
         try { unregisterReceiver(screenOn); } catch (Exception ignored) { }
         try { unregisterReceiver(demo); } catch (Exception ignored) { }
         if (popup != null) popup.stop();
@@ -188,6 +215,10 @@ public class KeyRemapService extends AccessibilityService {
     }
 
     @Override protected boolean onKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            if (lastKeyAt == 0) remoteLog("first key, reached Broom after " + (android.os.SystemClock.uptimeMillis() - e.getEventTime()) + " ms");
+            lastKeyAt = android.os.SystemClock.elapsedRealtime();
+        }
         if (sleepWarned && e.getAction() == KeyEvent.ACTION_DOWN) {        // any key cancels a pending sleep
             Theme.prefs(this).edit().remove("sleep_at").commit();
             sleepWarned = false;
@@ -204,10 +235,56 @@ public class KeyRemapService extends AccessibilityService {
         String pkg = String.valueOf(e.getPackageName());
         if (!pkg.equals("android") && !pkg.equals("com.android.systemui")) { lastPkg = pkg; if (popup != null) popup.foreground = pkg; if (pulse != null) pulse.foreground = pkg; if (net != null) net.foreground = pkg; }
         StillWatching.window(pkg);
-        if (!"com.mitv.tvhome.atv".equals(pkg)) return;
+        if (!"com.mitv.tvhome.atv".equals(pkg)) {
+            if (!pkg.equals("android") && !pkg.equals("com.android.systemui")) lastApp = pkg;
+            return;
+        }
         String cls = String.valueOf(e.getClassName());
         String simple = cls.substring(cls.lastIndexOf('.') + 1);
-        if (PATCHWALL_HOME.contains(simple)) goHome();
+        if (PATCHWALL_HOME.contains(simple) && !backToApp()) goHome();
+    }
+
+    // ------------------------------------------------------------------ how long the remote takes after a restart
+    /* A Bluetooth remote only works once it has reconnected. files/remote-boot.txt keeps, for the first minutes after
+       each restart, when it connected and when its first key arrived, to tell a slow remote from a slow TV. */
+    private android.hardware.input.InputManager.InputDeviceListener remoteListener;
+    private void watchRemote() {
+        final android.hardware.input.InputManager im = (android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE);
+        if (im == null) return;
+        StringBuilder b = new StringBuilder();
+        for (int id : im.getInputDeviceIds()) { android.view.InputDevice d = im.getInputDevice(id); if (d != null && !d.isVirtual()) b.append(d.getName()).append("; "); }
+        remoteLog("Broom started, inputs: " + b);
+        remoteListener = new android.hardware.input.InputManager.InputDeviceListener() {
+            @Override public void onInputDeviceAdded(int id) { android.view.InputDevice d = im.getInputDevice(id); if (d != null) remoteLog("connected: " + d.getName()); }
+            @Override public void onInputDeviceRemoved(int id) { }
+            @Override public void onInputDeviceChanged(int id) { }
+        };
+        im.registerInputDeviceListener(remoteListener, h);
+    }
+
+    private void remoteLog(String what) {
+        long up = android.os.SystemClock.elapsedRealtime();
+        if (up > 15 * 60000L) return;
+        java.io.File dir = getExternalFilesDir(null);
+        if (dir == null) return;
+        java.io.File f = new java.io.File(dir, "remote-boot.txt");
+        if (f.length() > 20000) f.delete();
+        try (java.io.FileWriter w = new java.io.FileWriter(f, true)) { w.write("boot " + bootCount(this) + "  +" + up / 1000 + " s  " + what + "\n"); } catch (Exception ignored) { }
+    }
+
+    /** PatchWall sometimes starts by itself in the first minutes after a restart. If that covers an app the user
+     *  opened, and no key was just pressed, bring the app back instead of going home. */
+    private boolean backToApp() {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now > 10 * 60000L || now - lastKeyAt < 4000 || openedAt == 0) return false;
+        if (lastApp == null || lastApp.equals(getPackageName()) || StillWatching.isHdmi(lastApp)) return false;
+        android.content.pm.PackageManager pm = getPackageManager();
+        Intent i = pm.getLeanbackLaunchIntentForPackage(lastApp);
+        if (i == null) i = pm.getLaunchIntentForPackage(lastApp);
+        if (i == null) return false;
+        android.util.Log.i("Broom", "PatchWall started by itself, back to " + lastApp);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try { startActivity(i); return true; } catch (Exception e) { return false; }
     }
 
     private void goHome() {

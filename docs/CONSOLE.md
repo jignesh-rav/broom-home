@@ -23,6 +23,7 @@ On Windows you can also double-click `console\broom-console.cmd`. The page opens
 - Covers Features and news sections, languages, pop-up intervals and quiet hours, live-score pop-ups, Still watching?, the screensaver, theme, morning briefing, power-on behaviour and sounds.
 - Rows where the TVs differ are shaded. Change any value, or press **Copy** to give the other TVs one TV's value (**Copy every difference** does all rows), then **Save to the TVs**.
 - Each TV's weather location, HDMI names, sleep timer and DNS backup state are never copied.
+- **Memory (this TV only):** how many apps Android keeps in the background. On a 1 GB TV, *At most 2* keeps memory free for the app you're using, so apps open faster; the catch is that an app you left a while ago reopens from the start. Android forgets this at every restart, so Broom sets it again each time it starts (Broom 18.9 or newer). It is never copied between TVs.
 
 **Favourites:** the home screen's Favourites row on each TV. Reorder, remove, add from that TV's installed apps, or copy one TV's order to the others. Apps a TV doesn't have are struck through, and Broom skips them on that TV.
 

@@ -33,7 +33,7 @@ final class ScorePopup {
 
     static boolean enabled(Context c) { return Theme.prefs(c).getBoolean("score_popups", true); }
 
-    void start() { if (!running) { running = true; h.postDelayed(loop, 20000); } }
+    void start() { if (!running) { running = true; h.postDelayed(loop, 20000 + BroomApp.settleLeft()); } }
 
     void stop() { running = false; h.removeCallbacks(loop); hide(); }
 

@@ -110,6 +110,7 @@ public class MainActivity extends Activity {
         registerReceiver(tick, f);
         watchInputs(true);
         live = this;
+        KeyRemapService.markSeen(this);
         if (consoleDirty) { consoleDirty = false; dirty = true; }
         if (dirty || theme == null || !Theme.current(this).id.equals(theme.id)) rebuild();
         else { updateClock(); updateStatus(); showWeather(Weather.cached(this)); Weather.refresh(this, false, wxListener); }
@@ -567,6 +568,7 @@ public class MainActivity extends Activity {
     }
 
     private void safeStart(Intent i) {
+        KeyRemapService.markOpened(this);
         try { startActivity(i); }
         catch (Exception e) { Toast.makeText(this, "Not available on this TV", Toast.LENGTH_SHORT).show(); }
     }
@@ -884,7 +886,7 @@ public class MainActivity extends Activity {
     private String sleepLabel() {
         long at = Theme.prefs(this).getLong("sleep_at", 0);
         long left = at - System.currentTimeMillis();
-        return left > 0 ? "Sleep timer: off in " + (left / 60000 + 1) + " min  (change)" : "Sleep timer";
+        return left > 0 && BroomApp.clockOk() ? "Sleep timer: off in " + (left / 60000 + 1) + " min  (change)" : "Sleep timer";
     }
 
     private void sleepDialog() {
@@ -1153,7 +1155,7 @@ public class MainActivity extends Activity {
             }
         } catch (Exception ignored) { }
         long sl = Theme.prefs(this).getLong("sleep_at", 0) - System.currentTimeMillis();
-        if (sl > 0) net = net + "   ·   💤 " + (sl / 60000 + 1) + " min";
+        if (sl > 0 && BroomApp.clockOk()) net = net + "   ·   💤 " + (sl / 60000 + 1) + " min";
         status.setText("RAM free " + Ui.mb(mi.availMem) + "   ·   Storage free " + Ui.mb(fs.getAvailableBytes())
                 + "   ·   " + net);
         if (themeBtn != null) themeBtn.setText("Theme: " + Theme.label(this));

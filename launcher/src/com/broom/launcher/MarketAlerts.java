@@ -20,7 +20,7 @@ final class MarketAlerts {
 
     MarketAlerts(android.accessibilityservice.AccessibilityService s, ScorePopup p) { svc = s; popup = p; }
 
-    void start() { if (!running) { running = true; h.postDelayed(loop, 60000); } }
+    void start() { if (!running) { running = true; h.postDelayed(loop, 60000 + BroomApp.settleLeft()); } }
 
     void stop() { running = false; h.removeCallbacks(loop); }
 

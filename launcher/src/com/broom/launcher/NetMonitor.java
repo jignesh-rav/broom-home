@@ -42,7 +42,7 @@ final class NetMonitor {
 
     NetMonitor(Context c) { this.c = c.getApplicationContext(); }
 
-    void start() { if (!running) { running = true; h.postDelayed(loop, 30000); } }
+    void start() { if (!running) { running = true; h.postDelayed(loop, 30000 + BroomApp.settleLeft()); } }
 
     void stop() { running = false; h.removeCallbacks(loop); }
 
@@ -84,7 +84,7 @@ final class NetMonitor {
                 s.lat = (int) ((System.nanoTime() - t0) / 1000000);
             } catch (Exception e) { s.ok = false; break; }
         }
-        append(c, "net_samples.csv", s.t + "," + (s.ok ? 1 : 0) + "," + s.lat + "," + s.rssi + "," + s.link, KEEP);
+        if (BroomApp.clockOk()) append(c, "net_samples.csv", s.t + "," + (s.ok ? 1 : 0) + "," + s.lat + "," + s.rssi + "," + s.link, KEEP);
         try { dnsBackup(c, s.ok); } catch (Exception ignored) { }
         return s;
     }
@@ -174,7 +174,7 @@ final class NetMonitor {
         finally { if (con != null) con.disconnect(); }
         double secs = (System.nanoTime() - t0) / 1e9;
         double mbps = bytes * 8 / 1e6 / Math.max(0.05, secs);
-        append(c, "net_speed.csv", System.currentTimeMillis() + "," + String.format(java.util.Locale.US, "%.1f", mbps), 60);
+        if (BroomApp.clockOk()) append(c, "net_speed.csv", System.currentTimeMillis() + "," + String.format(java.util.Locale.US, "%.1f", mbps), 60);
         return mbps;
     }
 
@@ -198,7 +198,7 @@ final class NetMonitor {
         List<Speed> out = new ArrayList<>();
         for (String l : lines(c, "net_speed.csv")) {
             String[] p = l.split(",");
-            try { Speed s = new Speed(); s.t = Long.parseLong(p[0]); s.mbps = Double.parseDouble(p[1]); out.add(s); } catch (Exception ignored) { }
+            try { Speed s = new Speed(); s.t = Long.parseLong(p[0]); s.mbps = Double.parseDouble(p[1]); if (s.t > BroomApp.CLOCK_MIN) out.add(s); } catch (Exception ignored) { }
         }
         return out;
     }

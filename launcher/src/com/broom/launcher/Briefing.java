@@ -222,6 +222,7 @@ final class Briefing {
     /** Every 15 min while that market trades; otherwise every 3 h (picks up the closing prices once). */
     private static void fetchScanIfStale(Context c, String mkt) {
         boolean open = SCAN_IN.equals(mkt) ? indiaSession() : usSession();
+        if (BroomApp.settleLeft() > 0) return;   // ~50 requests: not while the TV is still starting up
         if (!stale(c, "scan_" + mkt, open ? 15 * 60000L : 3 * 60 * 60000L)) return;
         Set<String> tracked = trackedSymbols();
         List<String> syms = new ArrayList<>();
@@ -690,7 +691,7 @@ final class Briefing {
     static String change(Quote q) { return String.format(Locale.US, "%s%.2f%%", q.pct >= 0 ? "▲ " : "▼ ", Math.abs(q.pct)); }
 
     static String ago(long t) {
-        if (t <= 0) return "";
+        if (t < BroomApp.CLOCK_MIN || !BroomApp.clockOk()) return "";   // saved, or asked, before the TV's clock was set
         long m = (System.currentTimeMillis() - t) / 60000;
         if (m < 1) return "just now";
         if (m < 60) return m + " min ago";
